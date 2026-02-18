@@ -1,0 +1,36 @@
+"""
+Manifest for Code Engine deployment
+"""
+{
+  "name": "service-broker",
+  "type": "application",
+  "language": "python",
+  "runtime": "python-3.11",
+  "buildType": "dockerfile",
+  "port": 8080,
+  "healthCheck": {
+    "type": "http",
+    "path": "/health",
+    "interval": 30,
+    "timeout": 10
+  },
+  "environment": {
+    "BROKER_USERNAME": "${BROKER_USERNAME}",
+    "BROKER_PASSWORD": "${BROKER_PASSWORD}",
+    "SERVICE_ID": "${SERVICE_ID}",
+    "SERVICE_NAME": "${SERVICE_NAME}",
+    "PLAN_ID": "${PLAN_ID}",
+    "PLAN_NAME": "${PLAN_NAME}",
+    "FLASK_ENV": "production"
+  },
+  "resources": {
+    "memory": "512M",
+    "cpu": "0.5"
+  },
+  "scaling": {
+    "minInstances": 1,
+    "maxInstances": 10,
+    "targetCPUUtilization": 80,
+    "targetMemoryUtilization": 85
+  }
+}

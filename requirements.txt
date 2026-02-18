@@ -1,0 +1,9 @@
+Flask==2.3.3
+Werkzeug==2.3.7
+python-dotenv==1.0.0
+requests==2.32.4
+gunicorn==21.2.0
+# Cloudant (IBM's managed NoSQL database)
+# Pin to versions that have pre-built wheels
+ibmcloudant==0.11.4
+ibm-cloud-sdk-core==3.24.4
