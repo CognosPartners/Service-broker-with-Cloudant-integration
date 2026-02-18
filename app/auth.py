@@ -2,26 +2,88 @@
 Authentication utilities for the Service Broker
 """
 import base64
+import logging
 from functools import wraps
 from flask import request
 from app.errors import UnauthorizedError
 
+logger = logging.getLogger(__name__)
+
+
+def _validate_bearer_token(token):
+    """
+    Validate Bearer token (CRN format).
+    
+    Expected format:
+    crn:v1:bluemix:public:iam-identity::a/<account-id>::username:<iam-id>
+    
+    Returns True if valid, False otherwise.
+    """
+    if not token:
+        return False
+    
+    # Basic CRN format validation
+    if not token.startswith('crn:v1:bluemix:'):
+        return False
+    
+    # Check for required CRN structure
+    parts = token.split('::')
+    if len(parts) < 3:
+        return False
+    
+    # Validate last part contains username format
+    if 'username:' not in token:
+        return False
+    
+    logger.info(f'Bearer token validated: {token[:50]}...')
+    return True
+
+
+def _validate_basic_auth(auth):
+    """Validate Basic Auth credentials against config."""
+    from app.config import Config
+    
+    if not auth:
+        return False
+    
+    if auth.username != Config.BROKER_USERNAME or auth.password != Config.BROKER_PASSWORD:
+        return False
+    
+    logger.info(f'Basic auth validated for user: {auth.username}')
+    return True
+
 
 def require_auth(f):
-    """Decorator to require HTTP Basic Auth on endpoints"""
+    """
+    Decorator to require authentication on endpoints.
+    Supports both:
+    1. Bearer token (CRN format) - Recommended for production
+    2. HTTP Basic Auth - For backward compatibility
+    
+    Bearer token should be passed as:
+    Authorization: Bearer crn:v1:bluemix:public:iam-identity::a/<account-id>::username:<iam-id>
+    """
     @wraps(f)
     def decorated(*args, **kwargs):
+        auth_header = request.headers.get('Authorization', '')
+        
+        # Try Bearer token authentication first
+        if auth_header.startswith('Bearer '):
+            token = auth_header[7:]  # Remove 'Bearer ' prefix
+            if _validate_bearer_token(token):
+                logger.debug('Request authenticated via Bearer token')
+                return f(*args, **kwargs)
+            else:
+                raise UnauthorizedError('Invalid Bearer token format (expected CRN)')
+        
+        # Fall back to Basic Auth
         auth = request.authorization
+        if _validate_basic_auth(auth):
+            logger.debug('Request authenticated via Basic Auth')
+            return f(*args, **kwargs)
         
-        if not auth:
-            raise UnauthorizedError('Missing authentication')
-        
-        from app.config import Config
-        
-        if auth.username != Config.BROKER_USERNAME or auth.password != Config.BROKER_PASSWORD:
-            raise UnauthorizedError('Invalid credentials')
-        
-        return f(*args, **kwargs)
+        # No valid authentication provided
+        raise UnauthorizedError('Missing or invalid authentication. Use Bearer <CRN> or Basic auth.')
     
     return decorated
 
